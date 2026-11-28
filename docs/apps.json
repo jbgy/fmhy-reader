@@ -8,6 +8,22 @@
   "identifier": "com.jbugel.fmhy.altstore",
   "apps": [
     {
+      "name": "FMHY 2.1.0",
+      "bundleIdentifier": "iOS.jbugel.fmhy",
+      "developerName": "jbgy",
+      "subtitle": "FMHY Reader · Build 20100",
+      "localizedDescription": "Added:\n- update: mark the Settings tab and tuck the build away\n- bookmarks: flag the links FMHY no longer lists\n- Add a trail and let other apps open links\n- sync: merge bookmarks with an FMHY X account\n- sync: back off automatic syncing after a failure\n\nFixed:\n- scripts: build the default unsigned IPA again\n\nUnsigned IPA for iOS 17.0 and later.",
+      "iconURL": "https://raw.githubusercontent.com/jbgy/fmhy-reader/refs/heads/main/docs/icon.png",
+      "tintColor": "#7C5CFF",
+      "version": "2.1.0",
+      "buildVersion": "20100",
+      "versionDate": "2026-11-28T20:17:34Z",
+      "downloadURL": "https://github.com/jbgy/fmhy-reader/releases/download/v2.1.0/FMHY.ipa",
+      "size": 2838359,
+      "minOSVersion": "17.0",
+      "sha256": "947b4c29015c0c4b1dc3c2bfb1d8b7eed56736c034e994058f5bfc29a5341557"
+    },
+    {
       "name": "FMHY 2.0.1",
       "bundleIdentifier": "iOS.jbugel.fmhy",
       "developerName": "jbgy",
@@ -170,6 +186,16 @@
   ],
   "news": [
     {
+      "title": "FMHY 2.1.0",
+      "identifier": "2.1.0-20100",
+      "caption": "Update: mark the Settings tab and tuck the build away; Scripts: build the default unsigned IPA again.",
+      "date": "2026-11-28T20:17:34Z",
+      "tintColor": "#7C5CFF",
+      "notify": false,
+      "appID": "iOS.jbugel.fmhy",
+      "url": "https://github.com/jbgy/fmhy-reader/releases/tag/v2.1.0"
+    },
+    {
       "title": "FMHY 2.0.1",
       "identifier": "2.0.1-20001",
       "caption": "Updates: refresh sections by their own churn, and add keyboard parity; Posts: let a row open its post; Point at the canary next to CI.",
@@ -258,16 +284,6 @@
       "appID": "iOS.jbugel.fmhy",
       "notify": false,
       "url": "https://github.com/jbgy/fmhy-reader/releases/tag/v1.1"
-    },
-    {
-      "title": "FMHY 1.0",
-      "identifier": "1.0-1",
-      "caption": "Name the project FMHY Reader and clarify it is unofficial.",
-      "date": "2026-11-10T09:54:03Z",
-      "tintColor": "#7C5CFF",
-      "appID": "iOS.jbugel.fmhy",
-      "notify": false,
-      "url": "https://github.com/jbgy/fmhy-reader/releases/tag/v1.0"
     }
   ]
 }
