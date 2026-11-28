@@ -104,6 +104,9 @@ struct RootView: View {
             await store.bootstrap()
             offerBackupRestore()
             await AppReleaseMonitor.shared.checkIfNeeded()
+            // Only hits the network when a token is stored and the last sync is
+            // old enough to matter.
+            await FmhyXSync.shared.syncIfStale(context: modelContext, pageTitle: pageTitle(for:))
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
@@ -114,6 +117,7 @@ struct RootView: View {
                     // is when a release that landed while it was closed shows
                     // up on the Settings tab.
                     await AppReleaseMonitor.shared.checkIfNeeded()
+                    await FmhyXSync.shared.syncIfStale(context: modelContext, pageTitle: pageTitle(for:))
                 }
             }
         }
@@ -298,6 +302,11 @@ struct RootView: View {
         #else
         ExternalBrowser.open(url)
         #endif
+    }
+
+    /// Section titles for links that arrive from FMHY X, which only sends the slug.
+    private func pageTitle(for slug: String) -> String {
+        store.catalog.first { $0.slug == slug }?.title ?? ""
     }
 
     /// `fmhy://open?url=…`, `fmhy://section?slug=…`, `fmhy://save?url=…&title=…`.

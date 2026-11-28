@@ -48,6 +48,9 @@ struct SettingsView: View {
     /// The build number is a detail most people never need, so it waits behind
     /// a tap on the version row.
     @State private var showBuild = false
+    @State private var tokenDraft = ""
+    @State private var isConnecting = false
+    private var sync: FmhyXSync { .shared }
 
     var body: some View {
         Form {
@@ -56,6 +59,7 @@ struct SettingsView: View {
             updatesSection
             domainSection
             bookmarkSection
+            fmhyXSection
             keyboardSection
             aboutSection
         }
@@ -194,6 +198,75 @@ struct SettingsView: View {
                     : "Bookmarks live only in the app's database. A backup copy can refill an empty list later."
             )
         }
+    }
+
+    private var fmhyXSection: some View {
+        Section {
+            if sync.isConnected {
+                LabeledContent("Status") {
+                    Text(statusLine)
+                        .foregroundStyle(sync.failure == nil ? Color.secondary : Color.orange)
+                }
+
+                if let lastSync = sync.lastSyncLine {
+                    LabeledContent("Last sync") {
+                        Text(lastSync)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+
+                Button("Sync Now") {
+                    Task { await sync.sync(context: modelContext, pageTitle: pageTitle(for:)) }
+                }
+                .disabled(sync.isSyncing)
+
+                Button("Disconnect", role: .destructive) {
+                    sync.disconnect()
+                }
+            } else {
+                SecureField("fmhyx_…", text: $tokenDraft)
+                    #if os(iOS)
+                    .textInputAutocapitalization(.never)
+                    .autocorrectionDisabled()
+                    #endif
+
+                Button(isConnecting ? "Checking…" : "Connect") {
+                    isConnecting = true
+                    Task {
+                        let connected = await sync.connect(
+                            tokenDraft,
+                            context: modelContext,
+                            pageTitle: pageTitle(for:)
+                        )
+                        isConnecting = false
+                        if connected { tokenDraft = "" }
+                    }
+                }
+                .disabled(
+                    isConnecting
+                        || sync.isSyncing
+                        || tokenDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+                )
+            }
+        } footer: {
+            Text(
+                sync.isConnected
+                    ? "Favorites and the Not for me list are merged with your FMHY X account; the newest "
+                        + "change wins, so a link saved or removed here shows up on the other devices too."
+                    : "Paste the token from Account on the FMHY X site. The token is stored in the keychain "
+                        + "and only favorites and the Not for me list are synced."
+            )
+        }
+    }
+
+    private var statusLine: String {
+        if sync.isSyncing { return "Syncing…" }
+        if let failure = sync.failure { return failure }
+        return sync.message ?? "Connected"
+    }
+
+    private func pageTitle(for slug: String) -> String {
+        store.catalog.first { $0.slug == slug }?.title ?? ""
     }
 
     private var keyboardSection: some View {
