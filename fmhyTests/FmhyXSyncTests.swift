@@ -111,6 +111,29 @@ final class FmhyXSyncTests: XCTestCase {
         XCTAssertTrue(change.remove.isEmpty)
     }
 
+    func testFailuresWaitLongerInsteadOfRetryingEveryLaunch() {
+        XCTAssertEqual(FmhyXRetry.delay(afterFailures: 1, rateLimited: false), 2 * 60)
+        XCTAssertEqual(FmhyXRetry.delay(afterFailures: 2, rateLimited: false), 5 * 60)
+        XCTAssertEqual(FmhyXRetry.delay(afterFailures: 3, rateLimited: false), 15 * 60)
+        XCTAssertEqual(FmhyXRetry.delay(afterFailures: 50, rateLimited: false), 60 * 60)
+    }
+
+    func testARateLimitedAccountWaitsAtLeastFifteenMinutes() {
+        XCTAssertEqual(FmhyXRetry.delay(afterFailures: 1, rateLimited: true), 15 * 60)
+        XCTAssertEqual(FmhyXRetry.delay(afterFailures: 9, rateLimited: true), 60 * 60)
+    }
+
+    func testAStoredStateFromBeforeTheBackoffStillLoads() throws {
+        let json = #"{"favorited":{"https://a.example/":100},"disliked":{}}"#
+
+        let state = try JSONDecoder().decode(FmhyXState.self, from: Data(json.utf8))
+
+        XCTAssertEqual(state.favorited["https://a.example/"], 100)
+        XCTAssertNil(state.lastSync)
+        XCTAssertNil(state.nextAttempt)
+        XCTAssertNil(state.failures)
+    }
+
     func testAnAccountWithMoreThanTheAppUsesStillDecodes() throws {
         let json = """
         {

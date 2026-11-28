@@ -72,6 +72,9 @@ final class FmhyXSync {
     private var state: FmhyXState
     /// Coming back to the app should not hit the network every time.
     private static let minimumInterval: TimeInterval = 10 * 60
+    /// An app left open re-checks the gate this often. Checking is free; only
+    /// the gate decides whether a request goes out.
+    static let foregroundTick: TimeInterval = 5 * 60
 
     init() {
         state = FmhyXState.load()
@@ -130,6 +133,9 @@ final class FmhyXSync {
     func syncIfStale(context: ModelContext, pageTitle: (String) -> String) async {
         guard isConnected, !isSyncing else { return }
         if let lastSync, Date().timeIntervalSince(lastSync) < Self.minimumInterval { return }
+        // A failure waits before the next automatic attempt, so a rejected
+        // token is not retried on every launch and every return to the app.
+        if let nextAttempt = state.nextAttempt, nextAttempt > .now { return }
         await sync(context: context, pageTitle: pageTitle)
     }
 
@@ -192,13 +198,27 @@ final class FmhyXSync {
                 BookmarkBackup.snapshot(in: context)
             }
 
+            // A clean round clears whatever wait an earlier failure set.
+            next.failures = nil
+            next.nextAttempt = nil
             state = next
             state.save()
             lastSync = next.lastSync
             message = Self.report(added: change.add.count, removed: change.remove.count, sent: patch.favorites?.count ?? 0)
         } catch {
             failure = error.localizedDescription
+            noteFailure(rateLimited: (error as? FmhyXError) == .rateLimited)
         }
+    }
+
+    /// Remembers the failure and how long automatic syncing should stay quiet.
+    private func noteFailure(rateLimited: Bool) {
+        let failures = (state.failures ?? 0) + 1
+        state.failures = failures
+        state.nextAttempt = Date().addingTimeInterval(
+            FmhyXRetry.delay(afterFailures: failures, rateLimited: rateLimited)
+        )
+        state.save()
     }
 
     private static func report(added: Int, removed: Int, sent: Int) -> String {

@@ -108,6 +108,15 @@ struct RootView: View {
             // old enough to matter.
             await FmhyXSync.shared.syncIfStale(context: modelContext, pageTitle: pageTitle(for:))
         }
+        // Even an app left open should pick up a link saved on another device.
+        // This only re-checks the gate; the gate decides about the network.
+        .task {
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(FmhyXSync.foregroundTick))
+                guard !Task.isCancelled else { break }
+                await FmhyXSync.shared.syncIfStale(context: modelContext, pageTitle: pageTitle(for:))
+            }
+        }
         .onChange(of: scenePhase) { _, phase in
             if phase == .active {
                 Task {

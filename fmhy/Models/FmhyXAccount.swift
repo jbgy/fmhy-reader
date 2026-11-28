@@ -57,6 +57,11 @@ struct FmhyXState: Codable, Sendable {
     var favorited: [String: Int] = [:]
     var disliked: [String: Int] = [:]
     var lastSync: Date?
+    /// When the next automatic attempt is allowed after a failure. Kept in the
+    /// stored state so relaunching the app does not skip the wait.
+    var nextAttempt: Date?
+    /// Consecutive failures, which set that wait.
+    var failures: Int?
 
     static let defaultsKey = "fmhyx.syncState"
 
@@ -74,6 +79,21 @@ struct FmhyXState: Codable, Sendable {
 
     static func clear(from defaults: UserDefaults = .standard) {
         defaults.removeObject(forKey: defaultsKey)
+    }
+}
+
+/// How long to wait after a failure. Automatic syncing must not turn a rejected
+/// token or an unreachable host into a request on every launch and every
+/// return to the app.
+enum FmhyXRetry {
+    /// Being rate limited is the server asking for quiet, so it always waits.
+    static let rateLimitedFloor: TimeInterval = 15 * 60
+
+    static func delay(afterFailures failures: Int, rateLimited: Bool) -> TimeInterval {
+        let steps: [TimeInterval] = [2 * 60, 5 * 60, 15 * 60, 60 * 60]
+        let index = min(max(failures, 1), steps.count) - 1
+        let delay = steps[index]
+        return rateLimited ? max(delay, rateLimitedFloor) : delay
     }
 }
 
