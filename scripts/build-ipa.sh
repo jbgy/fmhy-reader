@@ -81,7 +81,7 @@ xcodebuild \
   -destination 'generic/platform=iOS' \
   -archivePath "$ARCHIVE_PATH" \
   "${SIGN_ARGS[@]}" \
-  "${VERSION_ARGS[@]}" \
+  ${VERSION_ARGS[@]+"${VERSION_ARGS[@]}"} \
   archive
 
 APP_PATH="$ARCHIVE_PATH/Products/Applications/$SCHEME.app"
