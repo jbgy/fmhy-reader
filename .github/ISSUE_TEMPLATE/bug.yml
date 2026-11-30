@@ -1,0 +1,90 @@
+name: App bug
+description: Something in FMHY Reader (iOS, iPadOS or macOS) does not work as it should.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is for the **Reader app**. It is not FMHY's issue tracker.
+
+        If your report is about what the wiki says — a dead link, a site in the wrong
+        category, something that should be added or removed — file it with FMHY at
+        [github.com/fmhy/edit](https://github.com/fmhy/edit/issues/new?template=wiki.yml)
+        instead. Those reports are closed here without review, because the wiki is not
+        maintained in this repository.
+
+  - type: textarea
+    id: what-happened
+    attributes:
+      label: What went wrong
+      description: What did you do, and what did the app do instead of what you expected?
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Settings
+        2. Change the app icon
+        3. The app freezes
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: App version and build
+      description: In Settings, under About, tap the version number. It switches to the version and build, like 2.1.1 (16).
+      placeholder: 2.1.1 (16)
+    validations:
+      required: true
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform
+      options:
+        - iOS
+        - iPadOS
+        - macOS
+    validations:
+      required: true
+
+  - type: input
+    id: os-version
+    attributes:
+      label: OS version
+      placeholder: iOS 19.2, macOS 27.1
+    validations:
+      required: true
+
+  - type: dropdown
+    id: website-too
+    attributes:
+      label: Does fmhy.net show the same thing?
+      description: If the website shows it too, it is the wiki's data rather than the app, and FMHY should get it.
+      options:
+        - No, only the app
+        - Yes, the website too
+        - Not sure
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: not-wiki-contents
+    attributes:
+      label: Before filing
+      options:
+        - label: This report is about the Reader app, not about the wiki's contents (dead links, categories, sites to add or remove).
+          required: true
+
+  - type: textarea
+    id: extra
+    attributes:
+      label: Anything else
+      description: Screenshots, a screen recording, or anything you think is relevant. Drag files into this box.
+    validations:
+      required: false

@@ -1,0 +1,11 @@
+# Issues here are for the Reader app. The wiki itself is maintained in
+# github.com/fmhy/edit, so wiki reports are routed there before anyone can file
+# a blank issue here.
+blank_issues_enabled: false
+contact_links:
+  - name: Dead link, wrong category, or a site to add / remove
+    url: https://github.com/fmhy/edit/issues/new?template=wiki.yml
+    about: This is the wiki's job, not the app's. FMHY's own form asks for the Type (Bad sites, Grammar / Markdown, Site suggestion, Wiki section suggestion).
+  - name: Read the wiki's contributing guide
+    url: https://fmhy.net/other/contributing
+    about: What makes a good wiki report or suggestion.

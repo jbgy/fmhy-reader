@@ -1,0 +1,44 @@
+name: Feature request
+description: Ask for something FMHY Reader does not do yet.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This page is for the **Reader app**. Ideas about the wiki's contents — sections it
+        should have, sites it should list, a better category — belong with FMHY at
+        [github.com/fmhy/edit](https://github.com/fmhy/edit/issues/new?template=wiki.yml).
+        Those are closed here without review, because the wiki is not maintained in this
+        repository.
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: What are you trying to do
+      description: The task or annoyance behind the idea. "I keep losing the section I was reading" says more than "add a history".
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: What you would like the app to do
+    validations:
+      required: true
+
+  - type: textarea
+    id: alternatives
+    attributes:
+      label: Alternatives you have tried
+      description: Another app, a setting, a workaround. Optional.
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: not-wiki-contents
+    attributes:
+      label: Before filing
+      options:
+        - label: This request is about the Reader app, not about the wiki's contents (dead links, categories, sites to add or remove).
+          required: true
