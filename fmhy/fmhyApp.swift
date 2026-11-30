@@ -12,7 +12,7 @@ struct FMHYApp: App {
     @State private var postsStore = FMHYPostsStore()
 
     private let modelContainer: ModelContainer = {
-        let schema = Schema([Bookmark.self])
+        let schema = Schema([Bookmark.self, WikiCollection.self])
         let configuration = ModelConfiguration(schema: schema, isStoredInMemoryOnly: false)
         if let container = try? ModelContainer(for: schema, configurations: [configuration]) {
             return container

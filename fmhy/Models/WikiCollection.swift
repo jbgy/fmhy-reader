@@ -76,6 +76,45 @@ final class WikiCollection {
     }
 }
 
+extension CollectionItem {
+    init(_ item: FmhyXItem) {
+        self.init(
+            url: item.u,
+            title: item.t?.isEmpty == false
+                ? item.t!
+                : (URL(string: item.u)?.host ?? item.u),
+            summary: item.d ?? "",
+            pageSlug: item.p ?? "",
+            addedAt: Date(timeIntervalSince1970: Double(item.at) / 1000)
+        )
+    }
+
+    var wire: FmhyXItem {
+        FmhyXItem(
+            u: url,
+            t: title,
+            p: pageSlug.isEmpty ? nil : pageSlug,
+            d: summary.isEmpty ? nil : summary,
+            h: nil,
+            at: Int(addedAt.timeIntervalSince1970 * 1000)
+        )
+    }
+}
+
+extension WikiCollection {
+    /// What the merge sees.
+    var mergeForm: FmhyXCollectionsMerge.Local {
+        FmhyXCollectionsMerge.Local(
+            id: id,
+            name: name,
+            items: items.map(\.wire),
+            share: share,
+            updated: updated,
+            deleted: isDeleted
+        )
+    }
+}
+
 /// Small operations the menus share; all of them keep `updated` honest.
 enum CollectionActions {
     @discardableResult

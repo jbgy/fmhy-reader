@@ -19,17 +19,36 @@ struct FmhyXItem: Codable, Hashable, Sendable {
     var at: Int
 }
 
+/// A named list of links, as the account stores it. The whole collection moves
+/// as one document: the server keeps the newest `updated`, so two devices
+/// editing different collections never fight over the same one.
+struct FmhyXCollection: Codable, Hashable, Sendable {
+    var id: String
+    var name: String
+    var items: [FmhyXItem]
+    var share: String?
+    /// Unix milliseconds.
+    var updated: Int
+    var deleted: Bool?
+}
+
 struct FmhyXAccount: Decodable, Sendable {
     var favorites: [FmhyXItem]
     var dislikes: [FmhyXItem]
+    var collections: [FmhyXCollection]
 
     private enum CodingKeys: String, CodingKey {
-        case favorites, dislikes
+        case favorites, dislikes, collections
     }
 
-    init(favorites: [FmhyXItem] = [], dislikes: [FmhyXItem] = []) {
+    init(
+        favorites: [FmhyXItem] = [],
+        dislikes: [FmhyXItem] = [],
+        collections: [FmhyXCollection] = []
+    ) {
         self.favorites = favorites
         self.dislikes = dislikes
+        self.collections = collections
     }
 
     init(from decoder: Decoder) throws {
@@ -38,6 +57,8 @@ struct FmhyXAccount: Decodable, Sendable {
         // needs, and a missing one is simply empty.
         favorites = (try? container.decode([FmhyXItem].self, forKey: .favorites)) ?? []
         dislikes = (try? container.decode([FmhyXItem].self, forKey: .dislikes)) ?? []
+        // An older server (or the mirror) may not send these at all.
+        collections = (try? container.decode([FmhyXCollection].self, forKey: .collections)) ?? []
     }
 }
 
@@ -45,9 +66,12 @@ struct FmhyXAccount: Decodable, Sendable {
 struct FmhyXPatch: Encodable, Sendable {
     var favorites: [FmhyXItem]?
     var dislikes: [FmhyXItem]?
+    var collections: [FmhyXCollection]?
 
     var isEmpty: Bool {
-        (favorites?.isEmpty ?? true) && (dislikes?.isEmpty ?? true)
+        (favorites?.isEmpty ?? true)
+            && (dislikes?.isEmpty ?? true)
+            && (collections?.isEmpty ?? true)
     }
 }
 
@@ -56,6 +80,8 @@ struct FmhyXPatch: Encodable, Sendable {
 struct FmhyXState: Codable, Sendable {
     var favorited: [String: Int] = [:]
     var disliked: [String: Int] = [:]
+    /// Collection id → the `updated` this device last agreed on.
+    var collections: [String: Int]?
     var lastSync: Date?
     /// When the next automatic attempt is allowed after a failure. Kept in the
     /// stored state so relaunching the app does not skip the wait.
@@ -94,6 +120,62 @@ enum FmhyXRetry {
         let index = min(max(failures, 1), steps.count) - 1
         let delay = steps[index]
         return rateLimited ? max(delay, rateLimitedFloor) : delay
+    }
+}
+
+/// Collections merge per document rather than per link: each one carries an
+/// `updated` timestamp and the newest whole document wins, which is the rule
+/// the site itself uses. A deleted collection stays as a tombstone so a device
+/// that had not heard yet cannot put it back.
+enum FmhyXCollectionsMerge {
+    struct Local: Sendable {
+        var id: String
+        var name: String
+        var items: [FmhyXItem]
+        var share: String?
+        var updated: Int
+        var deleted: Bool
+    }
+
+    /// Collections that changed here since the last agreement.
+    static func push(local: [Local], state: FmhyXState) -> [FmhyXCollection] {
+        local
+            .filter { $0.updated > (state.collections?[$0.id] ?? 0) }
+            .map {
+                FmhyXCollection(
+                    id: $0.id,
+                    name: $0.name,
+                    items: $0.items,
+                    share: $0.share,
+                    updated: $0.updated,
+                    deleted: $0.deleted ? true : nil
+                )
+            }
+    }
+
+    /// The remote documents this device should adopt, newest first.
+    static func apply(
+        remote: [FmhyXCollection],
+        local: [Local],
+        state: inout FmhyXState
+    ) -> [FmhyXCollection] {
+        var newest: [String: FmhyXCollection] = [:]
+        for item in remote {
+            if let known = newest[item.id], known.updated > item.updated { continue }
+            newest[item.id] = item
+        }
+
+        let localUpdated = Dictionary(local.map { ($0.id, $0.updated) }, uniquingKeysWith: max)
+        let adopted = newest.values
+            .filter { $0.updated > (localUpdated[$0.id] ?? 0) }
+            .sorted { $0.updated < $1.updated }
+
+        var agreed = state.collections ?? [:]
+        for item in newest.values {
+            agreed[item.id] = max(agreed[item.id] ?? 0, item.updated)
+        }
+        state.collections = agreed
+        return adopted
     }
 }
 

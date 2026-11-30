@@ -308,10 +308,11 @@ struct SettingsView: View {
         } footer: {
             Text(
                 sync.isConnected
-                    ? "Favorites and the Not for me list are merged with your FMHY X account; the newest "
-                        + "change wins, so a link saved or removed here shows up on the other devices too."
+                    ? "Favorites, the Not for me list and your collections are merged with your FMHY X "
+                        + "account; the newest change wins, so a link saved or removed here shows up on the "
+                        + "other devices too."
                     : "Paste the token from Account on the FMHY X site. The token is stored in the keychain "
-                        + "and only favorites and the Not for me list are synced."
+                        + "and only favorites, the Not for me list and collections are synced."
             )
         }
     }

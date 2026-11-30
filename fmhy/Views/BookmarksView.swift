@@ -40,6 +40,9 @@ struct BookmarksView: View {
     @AppStorage(BookmarkBackup.enabledKey) private var backupEnabled = false
     private let health = LinkHealthStore.shared
     @State private var replaceTarget: Bookmark?
+    @State private var showCollections = false
+    @Query(filter: #Predicate<WikiCollection> { $0.isDeleted == false }, sort: \WikiCollection.name)
+    private var collections: [WikiCollection]
 
     private var folders: [String] {
         Set(bookmarks.compactMap { $0.folder }.filter { !$0.isEmpty }).sorted()
@@ -187,6 +190,9 @@ struct BookmarksView: View {
         .sheet(item: $replaceTarget) { bookmark in
             ReplaceLinkView(bookmark: bookmark)
         }
+        .sheet(isPresented: $showCollections) {
+            CollectionsSheet()
+        }
         .sheet(item: $importRequest) { request in
             BookmarkImportView(
                 request: request,
@@ -221,6 +227,10 @@ struct BookmarksView: View {
             Button("Import Bookmarks…", systemImage: "square.and.arrow.down") {
                 statusMessage = nil
                 isImporting = true
+            }
+            Divider()
+            Button("Collections…", systemImage: "folder") {
+                showCollections = true
             }
             Divider()
             // A menu toggle only redraws its checkmark when an observed value
@@ -374,6 +384,30 @@ struct BookmarksView: View {
                     }
                 }
                 Divider()
+            }
+
+            Menu("Add to Collection", systemImage: "folder.badge.plus") {
+                ForEach(collections) { collection in
+                    Button(collection.name) {
+                        CollectionActions.add(
+                            CollectionActions.item(for: bookmark),
+                            to: collection,
+                            in: modelContext
+                        )
+                        statusMessage = "Added to \(collection.name)."
+                    }
+                }
+                if !collections.isEmpty { Divider() }
+                Button("New Collection…", systemImage: "plus") {
+                    let name = String(bookmark.title.prefix(40))
+                    if let created = CollectionActions.create(
+                        named: name,
+                        adding: CollectionActions.item(for: bookmark),
+                        in: modelContext
+                    ) {
+                        statusMessage = "Created \(created.name)."
+                    }
+                }
             }
 
             Menu("Status", systemImage: "checklist") {

@@ -158,7 +158,11 @@ final class FmhyXSync {
             )
         }
 
-        let patch = FmhyXMerge.push(local: local, state: state, now: .now)
+        let collections = (try? context.fetch(FetchDescriptor<WikiCollection>())) ?? []
+        let collectionLocals = collections.map(\.mergeForm)
+        var patch = FmhyXMerge.push(local: local, state: state, now: .now)
+        let changedCollections = FmhyXCollectionsMerge.push(local: collectionLocals, state: state)
+        patch.collections = changedCollections.isEmpty ? nil : changedCollections
         let client = FmhyXClient(token: token)
 
         do {
@@ -193,7 +197,35 @@ final class FmhyXSync {
                 context.delete(bookmark)
             }
 
-            if !change.add.isEmpty || !change.remove.isEmpty {
+            let adopted = FmhyXCollectionsMerge.apply(
+                remote: account.collections,
+                local: collectionLocals,
+                state: &next
+            )
+            for remote in adopted {
+                if let existing = collections.first(where: { $0.id == remote.id }) {
+                    if remote.deleted == true {
+                        context.delete(existing)
+                    } else {
+                        existing.name = remote.name
+                        existing.items = remote.items.map(CollectionItem.init)
+                        existing.share = remote.share
+                        existing.updated = remote.updated
+                    }
+                } else if remote.deleted != true {
+                    context.insert(
+                        WikiCollection(
+                            id: remote.id,
+                            name: remote.name,
+                            items: remote.items.map(CollectionItem.init),
+                            updated: remote.updated,
+                            share: remote.share
+                        )
+                    )
+                }
+            }
+
+            if !change.add.isEmpty || !change.remove.isEmpty || !adopted.isEmpty {
                 try? context.save()
                 BookmarkBackup.snapshot(in: context)
             }
@@ -204,7 +236,12 @@ final class FmhyXSync {
             state = next
             state.save()
             lastSync = next.lastSync
-            message = Self.report(added: change.add.count, removed: change.remove.count, sent: patch.favorites?.count ?? 0)
+            message = Self.report(
+                added: change.add.count,
+                removed: change.remove.count,
+                sent: patch.favorites?.count ?? 0,
+                collections: changedCollections.count
+            )
         } catch {
             failure = error.localizedDescription
             noteFailure(rateLimited: (error as? FmhyXError) == .rateLimited)
@@ -221,10 +258,11 @@ final class FmhyXSync {
         state.save()
     }
 
-    private static func report(added: Int, removed: Int, sent: Int) -> String {
+    private static func report(added: Int, removed: Int, sent: Int, collections: Int) -> String {
         var parts: [String] = []
         if added > 0 { parts.append("\(added) added") }
         if removed > 0 { parts.append("\(removed) removed") }
+        if collections > 0 { parts.append("\(collections) collection\(collections == 1 ? "" : "s") sent") }
         if parts.isEmpty { return sent > 0 ? "Sent \(sent)" : "Up to date" }
         return "Synced · " + parts.joined(separator: ", ")
     }
