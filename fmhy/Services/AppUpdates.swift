@@ -61,15 +61,18 @@ enum AppReleaseFeed {
             .max { isOlder($0, than: $1) }
     }
 
-    /// True when the feed's release is ahead of the running copy. The version
-    /// decides first, so 2.0.1 beats 2.0 even when the build numbers collide,
-    /// and the build number settles a republished version.
-    static func isNewer(_ release: AppRelease, thanVersion version: String, build: String) -> Bool {
-        guard let remote = AppVersion(release.version) else { return false }
-        if let local = AppVersion(version), remote != local {
-            return remote > local
-        }
-        return (Int(release.build) ?? 0) > (Int(build) ?? 0)
+    /// True when the feed's release is ahead of the running copy.
+    ///
+    /// The version decides on its own. Build numbers cannot settle it: the feed
+    /// carries tag-derived ones (2.1.0 -> 20100) while a copy built from the
+    /// repository carries the project counter (15), so a same-release build of
+    /// 2.1.0 would look older than the 2.1.0 on the feed and offer the reader an
+    /// update to the build it is already running.
+    static func isNewer(_ release: AppRelease, than version: String) -> Bool {
+        guard let remote = AppVersion(release.version),
+              let local = AppVersion(version)
+        else { return false }
+        return remote > local
     }
 
     private static func isOlder(_ lhs: AppRelease, than rhs: AppRelease) -> Bool {
@@ -146,10 +149,6 @@ final class AppReleaseMonitor {
 
         checkedAt = .now
         let current = AppReleaseFeed.current
-        available = AppReleaseFeed.isNewer(
-            latest,
-            thanVersion: current.version,
-            build: current.build
-        ) ? latest : nil
+        available = AppReleaseFeed.isNewer(latest, than: current.version) ? latest : nil
     }
 }

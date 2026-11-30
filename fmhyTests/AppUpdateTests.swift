@@ -34,15 +34,25 @@ final class AppUpdateTests: XCTestCase {
         let latest = try XCTUnwrap(AppReleaseFeed.latest(in: data))
 
         XCTAssertEqual(latest.versionLine, "2.0.1 (10)")
-        XCTAssertTrue(AppReleaseFeed.isNewer(latest, thanVersion: "2.0", build: "9"))
+        XCTAssertTrue(AppReleaseFeed.isNewer(latest, than: "2.0"))
     }
 
-    func testPublishedBuildIsNotOfferedAgain() throws {
+    func testPublishedReleaseIsNotOfferedAgain() throws {
         let data = try feed([["version": "2.0", "buildVersion": "9"]])
         let latest = try XCTUnwrap(AppReleaseFeed.latest(in: data))
 
-        XCTAssertFalse(AppReleaseFeed.isNewer(latest, thanVersion: "2.0", build: "9"))
-        XCTAssertFalse(AppReleaseFeed.isNewer(latest, thanVersion: "2.0.1", build: "10"))
+        XCTAssertFalse(AppReleaseFeed.isNewer(latest, than: "2.0"))
+        XCTAssertFalse(AppReleaseFeed.isNewer(latest, than: "2.0.1"))
+    }
+
+    /// A copy built from the repository says 2.1.0 (15) while the feed says
+    /// 2.1.0 (20100). The build numbers belong to different schemes, so the
+    /// higher one must not be read as a newer release.
+    func testTagDerivedBuildNumberIsNotAnUpdateForALocalBuild() throws {
+        let data = try feed([["version": "2.1.0", "buildVersion": "20100"]])
+        let latest = try XCTUnwrap(AppReleaseFeed.latest(in: data))
+
+        XCTAssertFalse(AppReleaseFeed.isNewer(latest, than: "2.1.0"))
     }
 
     func testNewestRowWinsWhateverTheFeedOrder() throws {
@@ -56,10 +66,11 @@ final class AppUpdateTests: XCTestCase {
         XCTAssertEqual(latest.versionLine, "2.0.1 (10)")
     }
 
-    func testRepublishedVersionUsesTheBuildNumber() throws {
-        let data = try feed([["version": "2.0.1", "buildVersion": "11"]])
+    func testLocalBuildAheadOfTheFeedIsNotDowngraded() throws {
+        let data = try feed([["version": "2.0.1", "buildVersion": "10"]])
         let latest = try XCTUnwrap(AppReleaseFeed.latest(in: data))
 
-        XCTAssertTrue(AppReleaseFeed.isNewer(latest, thanVersion: "2.0.1", build: "10"))
+        XCTAssertFalse(AppReleaseFeed.isNewer(latest, than: "2.1"))
+        XCTAssertFalse(AppReleaseFeed.isNewer(latest, than: "3.0.0"))
     }
 }
