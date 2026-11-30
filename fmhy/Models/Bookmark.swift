@@ -20,6 +20,11 @@ final class Bookmark {
     /// nil means unfiled; folders are free-form names the user types.
     var folder: String?
     var createdAt: Date
+    /// Raw `ShelfStatus` value. Optional so a store written before the shelf
+    /// existed still opens; a value this build does not know reads as unset.
+    var statusRaw: String?
+    /// Why the link was kept, or how it went. Free-form and private.
+    var note: String
 
     init(
         urlString: String,
@@ -30,7 +35,9 @@ final class Bookmark {
         categoryTitle: String,
         groupTitle: String,
         folder: String? = nil,
-        createdAt: Date = .now
+        createdAt: Date = .now,
+        statusRaw: String? = nil,
+        note: String = ""
     ) {
         self.urlString = urlString
         self.title = title
@@ -41,6 +48,13 @@ final class Bookmark {
         self.groupTitle = groupTitle
         self.folder = folder
         self.createdAt = createdAt
+        self.statusRaw = statusRaw
+        self.note = note
+    }
+
+    var status: ShelfStatus? {
+        get { ShelfStatus.parse(statusRaw) }
+        set { statusRaw = newValue?.rawValue }
     }
 
     convenience init(entry: WikiEntry, context: EntryContext) {
@@ -56,4 +70,8 @@ final class Bookmark {
     }
 
     var url: URL? { URL(string: urlString) }
+
+    /// Whether the user has actually done something with the link, which is
+    /// the question the shelf filter answers.
+    var isTracked: Bool { status != nil }
 }

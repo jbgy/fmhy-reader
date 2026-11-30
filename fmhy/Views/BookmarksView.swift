@@ -31,22 +31,33 @@ struct BookmarksView: View {
     @State private var exportDocument: BookmarkExportDocument?
     @State private var statusMessage: String?
     @State private var importRequest: BookmarkImportRequest?
+    /// nil shows every saved link; a status narrows the shelf to it.
+    @State private var statusFilter: ShelfStatus?
+    @State private var noteTarget: Bookmark?
+    @State private var noteDraft = ""
     /// Backed by the same defaults key as `BookmarkBackup`, so the menu and the
     /// footer redraw the moment the copy is turned on or off.
     @AppStorage(BookmarkBackup.enabledKey) private var backupEnabled = false
+    private let health = LinkHealthStore.shared
+    @State private var replaceTarget: Bookmark?
 
     private var folders: [String] {
         Set(bookmarks.compactMap { $0.folder }.filter { !$0.isEmpty }).sorted()
     }
 
     private var filtered: [Bookmark] {
+        var items = bookmarks
+        if let statusFilter {
+            items = items.filter { $0.status == statusFilter }
+        }
         let text = query.trimmingCharacters(in: .whitespaces)
-        guard !text.isEmpty else { return bookmarks }
-        return bookmarks.filter {
+        guard !text.isEmpty else { return items }
+        return items.filter {
             $0.title.localizedCaseInsensitiveContains(text)
                 || $0.summary.localizedCaseInsensitiveContains(text)
                 || $0.pageTitle.localizedCaseInsensitiveContains(text)
                 || $0.groupTitle.localizedCaseInsensitiveContains(text)
+                || $0.note.localizedCaseInsensitiveContains(text)
                 || ($0.folder ?? "").localizedCaseInsensitiveContains(text)
         }
     }
@@ -91,7 +102,9 @@ struct BookmarksView: View {
             } else if filtered.isEmpty {
                 ContentUnavailableView.search(text: query)
             } else {
-                List {
+                VStack(spacing: 0) {
+                    statusBar
+                    List {
                     if !gone.isEmpty {
                         Section {
                             Button(role: .destructive) {
@@ -125,10 +138,27 @@ struct BookmarksView: View {
                 .listStyle(.inset)
                 #endif
                 .inlineSearchable(text: $query, prompt: "Search bookmarks")
+                }
             }
         }
         .navigationTitle("Bookmarks")
         .toolbar { toolbarContent }
+        .alert(
+            noteTarget.map { "Note on \($0.title)" } ?? "Note",
+            isPresented: Binding(
+                get: { noteTarget != nil },
+                set: { if !$0 { noteTarget = nil } }
+            )
+        ) {
+            TextField("Why you saved it", text: $noteDraft)
+            Button("Cancel", role: .cancel) {
+                noteTarget = nil
+                noteDraft = ""
+            }
+            Button("Save") { saveNote() }
+        } message: {
+            Text("Private to this device, and included in exports.")
+        }
         .alert("New Folder", isPresented: $isNamingFolder) {
             TextField("Folder name", text: $newFolderName)
             Button("Cancel", role: .cancel) { folderTarget = nil }
@@ -154,6 +184,9 @@ struct BookmarksView: View {
         }
         // A file or a backup holds whatever it holds; the reader picks which of
         // those links the list should adopt before anything is written.
+        .sheet(item: $replaceTarget) { bookmark in
+            ReplaceLinkView(bookmark: bookmark)
+        }
         .sheet(item: $importRequest) { request in
             BookmarkImportView(
                 request: request,
@@ -257,10 +290,41 @@ struct BookmarksView: View {
                             .lineLimit(2)
                     }
 
+                    if let status = bookmark.status {
+                        Label(status.title, systemImage: status.symbol)
+                            .font(.caption2)
+                            .foregroundStyle(status.tint)
+                    }
+
+                    if !bookmark.note.isEmpty {
+                        Text(bookmark.note)
+                            .font(.caption2.italic())
+                            .foregroundStyle(.secondary)
+                            .lineLimit(3)
+                    }
+
                     if store.isGoneFromWiki(urlString: bookmark.urlString, slug: bookmark.pageSlug) {
                         Label("No longer in FMHY", systemImage: "exclamationmark.triangle.fill")
                             .font(.caption2)
                             .foregroundStyle(.orange)
+                    }
+
+                    if let result = health.result(for: bookmark.urlString) {
+                        switch result.state {
+                        case .dead:
+                            Label("Not responding", systemImage: "wifi.exclamationmark")
+                                .font(.caption2)
+                                .foregroundStyle(.orange)
+                        case .moved:
+                            Label(
+                                result.target.flatMap { URL(string: $0)?.host } ?? "Moved",
+                                systemImage: "arrow.turn.down.right"
+                            )
+                            .font(.caption2)
+                            .foregroundStyle(.orange)
+                        case .ok:
+                            EmptyView()
+                        }
                     }
                 }
 
@@ -279,7 +343,61 @@ struct BookmarksView: View {
                 Button("Copy Link", systemImage: "doc.on.doc") {
                     Clipboard.copy(url.absoluteString)
                 }
+                Button("Copy as Markdown", systemImage: "text.badge.plus") {
+                    Clipboard.copy("- [\(bookmark.title)](\(url.absoluteString))") 
+                }
+                Button("Report a Broken Link…", systemImage: "exclamationmark.bubble") {
+                    if let report = FmhyReport.url(
+                        title: bookmark.title,
+                        url: url,
+                        pageTitle: bookmark.pageTitle,
+                        groupTitle: bookmark.groupTitle
+                    ) {
+                        ExternalBrowser.open(report)
+                    }
+                }
                 Divider()
+            }
+
+            if let result = health.result(for: bookmark.urlString), result.state != .ok {
+                Button("Check This Link", systemImage: "arrow.triangle.2.circlepath") {
+                    Task { await health.check(urls: [bookmark.urlString]) }
+                }
+                if result.state == .moved, let raw = result.target, let target = URL(string: raw) {
+                    Button("Open New Address", systemImage: "arrow.turn.down.right") {
+                        openURL(target)
+                    }
+                }
+                if result.state == .dead {
+                    Button("Find a Replacement…", systemImage: "magnifyingglass") {
+                        replaceTarget = bookmark
+                    }
+                }
+                Divider()
+            }
+
+            Menu("Status", systemImage: "checklist") {
+                ForEach(ShelfStatus.allCases) { status in
+                    Button {
+                        setStatus(bookmark, status: status)
+                    } label: {
+                        Label(
+                            status.title,
+                            systemImage: bookmark.status == status ? "checkmark" : status.symbol
+                        )
+                    }
+                }
+                if bookmark.status != nil {
+                    Divider()
+                    Button("Clear Status", systemImage: "minus.circle") {
+                        setStatus(bookmark, status: nil)
+                    }
+                }
+            }
+
+            Button(bookmark.note.isEmpty ? "Add Note…" : "Edit Note…", systemImage: "note.text") {
+                noteTarget = bookmark
+                noteDraft = bookmark.note
             }
 
             Menu("Move to Folder", systemImage: "folder") {
@@ -308,6 +426,77 @@ struct BookmarksView: View {
         bookmark.groupTitle.isEmpty
             ? bookmark.pageTitle
             : "\(bookmark.pageTitle) · \(bookmark.groupTitle)"
+    }
+
+    // MARK: - Shelf
+
+    /// Counts come from the whole list, not the filtered one, so a chip never
+    /// reports the number it is currently hiding.
+    private var statusBar: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 7) {
+                statusChip(title: "All", count: bookmarks.count, active: statusFilter == nil) {
+                    statusFilter = nil
+                }
+                ForEach(ShelfStatus.allCases) { status in
+                    statusChip(
+                        title: status.title,
+                        count: bookmarks.filter { $0.status == status }.count,
+                        active: statusFilter == status
+                    ) {
+                        statusFilter = statusFilter == status ? nil : status
+                    }
+                }
+            }
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+        }
+        .background(.bar)
+    }
+
+    private func statusChip(
+        title: String,
+        count: Int,
+        active: Bool,
+        action: @escaping () -> Void
+    ) -> some View {
+        Button(action: action) {
+            HStack(spacing: 5) {
+                Text(title)
+                    .lineLimit(1)
+                Text("\(count)")
+                    .monospacedDigit()
+                    .opacity(0.65)
+            }
+            .font(.caption.weight(.medium))
+            .foregroundStyle(active ? Color.white : Color.secondary)
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .background(
+                active ? AnyShapeStyle(.tint) : AnyShapeStyle(.quaternary.opacity(0.6)),
+                in: .capsule
+            )
+            .contentShape(.capsule)
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? [.isSelected] : [])
+    }
+
+    private func setStatus(_ bookmark: Bookmark, status: ShelfStatus?) {
+        bookmark.status = status
+        try? modelContext.save()
+        BookmarkBackup.snapshot(in: modelContext)
+        statusMessage = status.map { "Marked \($0.title.lowercased())." } ?? "Status cleared."
+    }
+
+    private func saveNote() {
+        guard let bookmark = noteTarget else { return }
+        bookmark.note = noteDraft.trimmingCharacters(in: .whitespacesAndNewlines)
+        try? modelContext.save()
+        BookmarkBackup.snapshot(in: modelContext)
+        statusMessage = bookmark.note.isEmpty ? "Note removed." : "Note saved."
+        noteTarget = nil
+        noteDraft = ""
     }
 
     // MARK: - Actions
@@ -339,10 +528,12 @@ struct BookmarksView: View {
     }
 
     private var footerText: String {
-        let saved = "\(bookmarks.count) saved"
-        return backupEnabled
-            ? "\(saved) · automatic backup on"
-            : "\(saved) · stored only on this device"
+        var parts = ["\(bookmarks.count) saved"]
+        parts.append(backupEnabled ? "automatic backup on" : "stored only on this device")
+        if health.isEnabled, health.deadCount > 0 {
+            parts.append("\(health.deadCount) not responding")
+        }
+        return parts.joined(separator: " · ")
     }
 
     /// Turning the copy on writes it right away; turning it off removes it.

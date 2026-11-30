@@ -50,6 +50,18 @@ struct OverviewView: View {
                             tile(definition)
                         }
                         .buttonStyle(.plain)
+                        .contextMenu {
+                            Button("Open Section", systemImage: definition.symbol) {
+                                openSection(definition.slug)
+                            }
+                            Button("Copy Section as Markdown", systemImage: "doc.on.doc") {
+                                Task {
+                                    await store.loadIfNeeded(slug: definition.slug)
+                                    guard let page = store.pages[definition.slug] else { return }
+                                    Clipboard.copy(MarkdownExport.page(page, title: definition.title))
+                                }
+                            }
+                        }
                     }
                 }
             }

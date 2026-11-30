@@ -91,10 +91,25 @@ struct EntryRow: View {
             Button("Copy Link", systemImage: "doc.on.doc") {
                 Clipboard.copy(entry.url.absoluteString)
             }
+            Button("Copy as Markdown", systemImage: "text.badge.plus") {
+                Clipboard.copy(MarkdownExport.entry(entry))
+            }
 
             if let breadcrumbAction {
                 Divider()
                 Button("Go to Section", systemImage: "arrow.turn.down.right", action: breadcrumbAction)
+            }
+
+            Divider()
+            Button("Report a Broken Link…", systemImage: "exclamationmark.bubble") {
+                if let report = FmhyReport.url(
+                    title: entry.title,
+                    url: entry.url,
+                    pageTitle: context.pageTitle,
+                    groupTitle: context.groupTitle
+                ) {
+                    ExternalBrowser.open(report)
+                }
             }
 
             if !entry.extraLinks.isEmpty {

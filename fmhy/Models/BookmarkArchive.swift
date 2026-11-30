@@ -17,6 +17,8 @@ struct BookmarkRecord: Codable, Equatable, Sendable {
     var groupTitle: String = ""
     var folder: String?
     var createdAt: Date?
+    var status: String? = nil
+    var note: String? = nil
 }
 
 enum BookmarkArchive {

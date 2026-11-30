@@ -43,6 +43,9 @@ struct SettingsView: View {
     @AppStorage("overviewHintDismissed") private var hintDismissed = false
     @AppStorage(WikiStore.autoRefreshKey) private var autoRefresh = true
     @AppStorage(BookmarkBackup.enabledKey) private var backupEnabled = false
+    @AppStorage(SpotlightIndex.enabledKey) private var spotlightEnabled = true
+    @AppStorage(LinkHealthStore.enabledKey) private var linkChecks = false
+    private let health = LinkHealthStore.shared
 
     @State private var showDomainSheet = false
     /// The build number is a detail most people never need, so it waits behind
@@ -59,6 +62,8 @@ struct SettingsView: View {
             updatesSection
             domainSection
             bookmarkSection
+            spotlightSection
+            linkCheckSection
             fmhyXSection
             keyboardSection
             aboutSection
@@ -70,6 +75,11 @@ struct SettingsView: View {
         #endif
         .sheet(isPresented: $showDomainSheet) {
             InstanceSetupView(isFirstRun: false)
+        }
+        .onAppear {
+            // The two toggles are stored in defaults read by their own stores;
+            // this keeps the switches showing what is actually in effect.
+            linkChecks = health.isEnabled
         }
     }
 
@@ -196,6 +206,53 @@ struct SettingsView: View {
                     ? "A JSON copy is written next to the app's documents, so a broken store or a "
                         + "reinstall does not lose the list. Visible in the Files app on iPhone."
                     : "Bookmarks live only in the app's database. A backup copy can refill an empty list later."
+            )
+        }
+    }
+
+    private var spotlightSection: some View {
+        Section {
+            Toggle("Show wiki links in Spotlight", isOn: $spotlightEnabled)
+                .onChange(of: spotlightEnabled) { _, enabled in
+                    SpotlightIndex.setEnabled(enabled)
+                    if enabled { SpotlightIndex.refresh(store: store) }
+                }
+        } footer: {
+            Text(
+                spotlightEnabled
+                    ? "Every link in the loaded wiki is indexed on this device, so typing a tool's name in system search opens it in the reader. Nothing leaves the device."
+                    : "System search no longer offers wiki links."
+            )
+        }
+    }
+
+    private var linkCheckSection: some View {
+        Section {
+            Toggle("Check my saved links weekly", isOn: $linkChecks)
+                .onChange(of: linkChecks) { _, enabled in
+                    health.setEnabled(enabled)
+                    if enabled {
+                        let urls = bookmarks.map(\.urlString)
+                        Task { await health.check(urls: urls) }
+                    }
+                }
+
+            if linkChecks {
+                LabeledContent("Last check") {
+                    Text(health.summaryLine)
+                        .foregroundStyle(health.deadCount == 0 ? Color.secondary : Color.orange)
+                }
+
+                Button(health.isChecking ? "Checking…" : "Check Now") {
+                    Task { await health.check(urls: bookmarks.map(\.urlString)) }
+                }
+                .disabled(health.isChecking || bookmarks.isEmpty)
+            }
+        } footer: {
+            Text(
+                linkChecks
+                    ? "Each saved host is asked for a status code once a week, without following redirects, so a site that went down or moved is marked in Bookmarks. A dead link offers the other links FMHY lists in the same group."
+                    : "Off by default: turning this on makes the app contact the sites you saved, once a week."
             )
         }
     }

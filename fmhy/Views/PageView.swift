@@ -18,6 +18,8 @@ struct PageView: View {
     @State private var showContents = false
     /// Id of the entry the arrow keys are on, so ↵ has something to open.
     @State private var keyEntry: String?
+    /// Brief confirmation after a copy, since a clipboard write is silent.
+    @State private var copied: String?
 
     private var definition: WikiPageDefinition? { WikiCatalog.bySlug[slug] }
     private var page: WikiPage? { store.pages[slug] }
@@ -58,6 +60,8 @@ struct PageView: View {
         .task {
             await store.loadIfNeeded(slug: slug)
             store.recordVisit(slug: slug)
+            // Hand the open section to the same app on another device.
+            Handoff.announce(section: slug, title: definition?.title ?? page?.title ?? slug)
             // A section the wiki rewrites daily is worth re-checking on open;
             // one that changes monthly is not.
             await store.refreshIfStale(slug: slug)
@@ -65,6 +69,26 @@ struct PageView: View {
         .refreshable { await store.refreshPage(slug: slug) }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                Menu {
+                    Button("Copy Section as Markdown", systemImage: "doc.on.doc") {
+                        if let page { copy(page) }
+                    }
+                    if let page {
+                        Menu("Copy Category as Markdown", systemImage: "doc.on.doc") {
+                            ForEach(page.categories) { category in
+                                Button(category.title) {
+                                    Clipboard.copy(MarkdownExport.category(category))
+                                    confirm("\(category.title) copied")
+                                }
+                            }
+                        }
+                    }
+                } label: {
+                    Image(systemName: "doc.on.doc")
+                }
+                .disabled(page == nil)
+                .help("Copy this section as Markdown")
+
                 Button {
                     showContents = true
                 } label: {
@@ -145,6 +169,16 @@ struct PageView: View {
                                 isFirst: group.id == groups.first?.id
                             )
                             .id(group.id)
+                            .contextMenu {
+                                Button("Copy Group as Markdown", systemImage: "doc.on.doc") {
+                                    Clipboard.copy(MarkdownExport.group(group))
+                                    confirm("\(group.title.isEmpty ? category.title : group.title) copied")
+                                }
+                                Button("Copy Category as Markdown", systemImage: "doc.on.doc") {
+                                    Clipboard.copy(MarkdownExport.category(category))
+                                    confirm("\(category.title) copied")
+                                }
+                            }
                         }
                     }
                 }
@@ -158,6 +192,18 @@ struct PageView: View {
             .overlay {
                 if categories.isEmpty, !query.trimmingCharacters(in: .whitespaces).isEmpty {
                     ContentUnavailableView.search(text: query)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if let copied {
+                    Text(copied)
+                        .font(.caption)
+                        .padding(.horizontal, 12)
+                        .padding(.vertical, 7)
+                        .background(.regularMaterial, in: .capsule)
+                        .padding(.bottom, 18)
+                        .allowsHitTesting(false)
+                        .transition(.opacity)
                 }
             }
             .onChange(of: jumpTarget) { _, target in
@@ -185,6 +231,21 @@ struct PageView: View {
                 openKeyEntry(page)
                 return .handled
             }
+        }
+    }
+
+    // MARK: - Copying
+
+    private func copy(_ page: WikiPage) {
+        Clipboard.copy(MarkdownExport.page(page, title: definition?.title ?? page.title))
+        confirm("\(definition?.title ?? page.title) copied as Markdown")
+    }
+
+    private func confirm(_ text: String) {
+        withAnimation(.easeInOut(duration: 0.15)) { copied = text }
+        Task {
+            try? await Task.sleep(for: .seconds(2))
+            withAnimation(.easeInOut(duration: 0.2)) { copied = nil }
         }
     }
 

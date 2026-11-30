@@ -112,7 +112,9 @@ extension BookmarkRecord {
             categoryTitle: bookmark.categoryTitle,
             groupTitle: bookmark.groupTitle,
             folder: bookmark.folder,
-            createdAt: bookmark.createdAt
+            createdAt: bookmark.createdAt,
+            status: bookmark.statusRaw,
+            note: bookmark.note.isEmpty ? nil : bookmark.note
         )
     }
 }
@@ -133,10 +135,22 @@ enum BookmarkImport {
 
         for record in records {
             if let bookmark = byURL[record.url] {
+                var changed = false
                 if let folder = record.folder, !folder.isEmpty, bookmark.folder != folder {
                     bookmark.folder = folder
-                    updated += 1
+                    changed = true
                 }
+                // A status in the file only fills a gap: the shelf on this
+                // device is the newer opinion unless it has said nothing.
+                if bookmark.statusRaw == nil, let status = record.status {
+                    bookmark.statusRaw = status
+                    changed = true
+                }
+                if bookmark.note.isEmpty, let note = record.note, !note.isEmpty {
+                    bookmark.note = note
+                    changed = true
+                }
+                if changed { updated += 1 }
                 continue
             }
 
@@ -149,7 +163,9 @@ enum BookmarkImport {
                 categoryTitle: record.categoryTitle,
                 groupTitle: record.groupTitle,
                 folder: record.folder,
-                createdAt: record.createdAt ?? .now
+                createdAt: record.createdAt ?? .now,
+                statusRaw: record.status,
+                note: record.note ?? ""
             )
             context.insert(bookmark)
             byURL[record.url] = bookmark

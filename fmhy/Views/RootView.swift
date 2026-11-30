@@ -8,6 +8,7 @@
 
 import SwiftUI
 import SwiftData
+import CoreSpotlight
 #if os(iOS)
 import UIKit
 #endif
@@ -107,6 +108,14 @@ struct RootView: View {
             // Only hits the network when a token is stored and the last sync is
             // old enough to matter.
             await FmhyXSync.shared.syncIfStale(context: modelContext, pageTitle: pageTitle(for:))
+            SpotlightIndex.refresh(store: store)
+            // A weekly sweep of the saved links. Off unless the reader turned
+            // it on in Settings, and skipped entirely while offline.
+            if LinkHealthStore.shared.isEnabled {
+                let saved = ((try? modelContext.fetch(FetchDescriptor<Bookmark>())) ?? [])
+                    .map(\.urlString)
+                Task { await LinkHealthStore.shared.checkIfDue(urls: saved) }
+            }
         }
         // Even an app left open should pick up a link saved on another device.
         // This only re-checks the gate; the gate decides about the network.
@@ -127,11 +136,24 @@ struct RootView: View {
                     // up on the Settings tab.
                     await AppReleaseMonitor.shared.checkIfNeeded()
                     await FmhyXSync.shared.syncIfStale(context: modelContext, pageTitle: pageTitle(for:))
+                    SpotlightIndex.refresh(store: store)
                 }
             }
         }
         // Links handed over by another app or a Shortcut.
         .onOpenURL { handleIncoming($0) }
+        // The section that was open on the other device.
+        .onContinueUserActivity(Handoff.sectionType) { activity in
+            guard let slug = activity.userInfo?["slug"] as? String else { return }
+            show(slug: slug, group: nil)
+        }
+        // A link picked in Spotlight. The identifier is the link's own URL.
+        .onContinueUserActivity(SpotlightIndex.activityType) { activity in
+            guard let raw = activity.userInfo?[CSSearchableItemActivityIdentifier] as? String,
+                  let url = URL(string: raw)
+            else { return }
+            openWikiURL(url)
+        }
     }
 
     /// iPhone gets a tab bar; iPad and Mac keep the sidebar.
@@ -464,6 +486,13 @@ struct SidebarView: View {
                         if let url = store.wikiURL(slug: definition.slug) {
                             Button("Open on \(store.activeInstance?.host ?? "FMHY")", systemImage: "safari") {
                                 ExternalBrowser.open(url)
+                            }
+                        }
+                        Button("Copy Section as Markdown", systemImage: "doc.on.doc") {
+                            Task {
+                                await store.loadIfNeeded(slug: definition.slug)
+                                guard let page = store.pages[definition.slug] else { return }
+                                Clipboard.copy(MarkdownExport.page(page, title: definition.title))
                             }
                         }
                     }

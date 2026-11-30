@@ -55,6 +55,30 @@ final class ArchiveTests: XCTestCase {
         XCTAssertEqual((object["bookmarks"] as? [[String: Any]])?.count, 2)
     }
 
+    func testAFileFromBeforeTheShelfStillDecodes() throws {
+        // An export written before status and notes existed has neither key.
+        let json = """
+        {"version":1,"exportedAt":"2026-01-01T00:00:00Z","bookmarks":[
+          {"url":"https://a.example/","title":"A","summary":"","pageSlug":"video",
+           "pageTitle":"Video","categoryTitle":"Streaming","groupTitle":"Movies"}
+        ]}
+        """
+        let decoded = try BookmarkArchive.decode(Data(json.utf8))
+        XCTAssertEqual(decoded.first?.title, "A")
+        XCTAssertNil(decoded.first?.status)
+        XCTAssertNil(decoded.first?.note)
+    }
+
+    func testShelfFieldsSurviveTheRoundTrip() throws {
+        var shelf = records
+        shelf[0].status = ShelfStatus.using.rawValue
+        shelf[0].note = "Been using it for months"
+
+        let decoded = try BookmarkArchive.decode(BookmarkArchive.encode(shelf, exportedAt: saved))
+        XCTAssertEqual(decoded[0].status, "using")
+        XCTAssertEqual(decoded[0].note, "Been using it for months")
+    }
+
     func testDecodingGarbageThrows() {
         XCTAssertThrowsError(try BookmarkArchive.decode(Data("not json".utf8)))
     }
