@@ -108,6 +108,7 @@ the same URL into *Sources*, or install the `.ipa` from the release page directl
 ```bash
 ./scripts/build-ipa.sh                 # build/FMHY-<version>-<build>-unsigned.ipa
 ./scripts/build-ipa.sh --signed TEAM   # signed with your Apple team
+./scripts/upload-ipa.sh                # build it and put it on catbox (verified)
 ```
 
 ### On a Mac
