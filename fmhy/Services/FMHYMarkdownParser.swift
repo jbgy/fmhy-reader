@@ -157,6 +157,7 @@ struct FMHYMarkdownParser {
 
     private static let markers: [(String, WikiEntryKind)] = [
         ("⭐", .starred),
+        ("🌟", .starred),
         ("🌐", .index),
         ("↪️", .crossLink),
         ("↪", .crossLink),
@@ -166,6 +167,10 @@ struct FMHYMarkdownParser {
         ("▶️", .standard),
         ("▷", .standard),
     ]
+
+    /// ⭐ marks a community pick; 🌟 marks the superstars FMHY puts at the top
+    /// of a section. Both render the same way in the app.
+    private static let starMarkers = ["⭐", "🌟"]
 
     private static func parseBullet(_ raw: String) -> BulletResult {
         var text = raw.trimmingCharacters(in: .whitespaces)
@@ -178,9 +183,9 @@ struct FMHYMarkdownParser {
         }
 
         // Some bullets also carry a star after a marker, e.g. "🌐 ⭐".
-        if text.hasPrefix("⭐") {
+        if let star = starMarkers.first(where: { text.hasPrefix($0) }) {
             kind = .starred
-            text = String(text.dropFirst()).trimmingCharacters(in: .whitespaces)
+            text = String(text.dropFirst(star.count)).trimmingCharacters(in: .whitespaces)
         }
 
         let links = extractLinks(in: text)
