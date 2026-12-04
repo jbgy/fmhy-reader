@@ -62,6 +62,8 @@ enum WikiEntryKind: String, Codable, Sendable {
     case standard
     /// ⭐ community recommendation.
     case starred
+    /// 🌟 superstar: the hand-picked picks FMHY puts at the top of a section.
+    case superstar
     /// 🌐 third party index.
     case index
     /// ↪️ link to another wiki section.

@@ -17,6 +17,7 @@ struct EntryRow: View {
     private var symbol: String {
         switch entry.kind {
         case .starred: "star.circle"
+        case .superstar: "sparkles"
         case .index: "globe"
         case .crossLink: "arrow.uturn.right.circle"
         case .mention: "text.bubble"

@@ -68,7 +68,7 @@ final class ParserTests: XCTestCase {
         XCTAssertEqual(entry.url.absoluteString, "https://www.mozilla.org/firefox/")
     }
 
-    func testGlowingStarIsAStarredEntryNotANote() throws {
+    func testGlowingStarIsASuperstarEntryNotANote() throws {
         // FMHY marks the superstars at the top of a section with 🌟, which used
         // to fall through the marker table and land in the section notes.
         let page = parse("""
@@ -81,7 +81,8 @@ final class ParserTests: XCTestCase {
         """)
         let group = try XCTUnwrap(page.categories.first?.groups.first)
         XCTAssertEqual(group.entries.map(\.title), ["Movy", "Cinejoy"])
-        XCTAssertEqual(group.entries.first?.kind, .starred)
+        XCTAssertEqual(group.entries.first?.kind, .superstar)
+        XCTAssertEqual(group.entries[1].kind, .standard)
         XCTAssertEqual(group.entries.first?.summary, "Movies / TV / Anime / Auto-Next / 4K")
         XCTAssertTrue(group.notes.isEmpty)
     }
