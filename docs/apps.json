@@ -8,6 +8,22 @@
   "identifier": "com.jbugel.fmhy.altstore",
   "apps": [
     {
+      "name": "FMHY 2.2.0",
+      "bundleIdentifier": "iOS.jbugel.fmhy",
+      "developerName": "jbgy",
+      "subtitle": "FMHY Reader · Build 20200",
+      "localizedDescription": "Added:\n- Add a shelf, link checks, Markdown copy and system hooks\n- sync: keep collections on the FMHY X account\n- scripts: build and upload the IPA in one command\n\nFixed:\n- Stop offering the release the running copy came from\n- parser: read 🌟 superstars as entries, not notes\n- parser: parse 🌟 superstars as their own entry kind\n\nUnsigned IPA for iOS 17.0 and later.",
+      "iconURL": "https://raw.githubusercontent.com/jbgy/fmhy-reader/refs/heads/main/docs/icon.png",
+      "tintColor": "#7C5CFF",
+      "version": "2.2.0",
+      "buildVersion": "20200",
+      "versionDate": "2026-12-04T13:46:46Z",
+      "downloadURL": "https://github.com/jbgy/fmhy-reader/releases/download/v2.2.0/FMHY.ipa",
+      "size": 2968409,
+      "minOSVersion": "17.0",
+      "sha256": "42bc78d43b0942a5cde61c3ba08454bad0148a245f49b8ef4f14c86d27df0e38"
+    },
+    {
       "name": "FMHY 2.1.0",
       "bundleIdentifier": "iOS.jbugel.fmhy",
       "developerName": "jbgy",
@@ -186,6 +202,16 @@
   ],
   "news": [
     {
+      "title": "FMHY 2.2.0",
+      "identifier": "2.2.0-20200",
+      "caption": "Add a shelf, link checks, Markdown copy and system hooks; Stop offering the release the running copy came from.",
+      "date": "2026-12-04T13:46:46Z",
+      "tintColor": "#7C5CFF",
+      "notify": false,
+      "appID": "iOS.jbugel.fmhy",
+      "url": "https://github.com/jbgy/fmhy-reader/releases/tag/v2.2.0"
+    },
+    {
       "title": "FMHY 2.1.0",
       "identifier": "2.1.0-20100",
       "caption": "Update: mark the Settings tab and tuck the build away; Scripts: build the default unsigned IPA again.",
@@ -274,16 +300,6 @@
       "appID": "iOS.jbugel.fmhy",
       "notify": false,
       "url": "https://github.com/jbgy/fmhy-reader/releases/tag/v1.2"
-    },
-    {
-      "title": "FMHY 1.1",
-      "identifier": "1.1-2",
-      "caption": "Search: rank matches by where the query landed; Feed: serve the source from the canonical refs/heads URL; Fix the AltDirect link to the canonical feed URL.",
-      "date": "2026-11-10T10:30:37Z",
-      "tintColor": "#7C5CFF",
-      "appID": "iOS.jbugel.fmhy",
-      "notify": false,
-      "url": "https://github.com/jbgy/fmhy-reader/releases/tag/v1.1"
     }
   ]
 }
